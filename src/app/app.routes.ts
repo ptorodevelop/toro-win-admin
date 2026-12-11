@@ -20,6 +20,14 @@ export const routes: Routes = [
       { path: 'raffles/new', component: RaffleFormComponent },
       { path: 'raffles/:id', component: RaffleDetailComponent },
       { path: 'raffles/:id/edit', component: RaffleFormComponent },
+      {
+        path: 'payments',
+        loadComponent: () => import('./features/payments/pages/payment-reviews/payment-reviews.component').then(m => m.PaymentReviewsComponent)
+      },
+      {
+        path: 'payments/settings',
+        loadComponent: () => import('./features/payments/pages/payment-settings/payment-settings.component').then(m => m.PaymentSettingsComponent)
+      },
       { 
         path: 'partners', 
         loadComponent: () => import('./features/partners/pages/partner-list/partner-list.component').then(m => m.PartnerListComponent) 

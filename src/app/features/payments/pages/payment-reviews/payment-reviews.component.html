@@ -1,0 +1,177 @@
+<div class="space-y-8">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h2 class="text-3xl font-black tracking-tighter uppercase text-slate-100">Pagos por <span class="text-indigo-400">verificar</span></h2>
+      <p class="text-slate-400 text-sm font-medium mt-2">Revisa en tu banco que el dinero llegó antes de aprobar. Una foto no es prueba de pago por sí sola.</p>
+    </div>
+    <a routerLink="/payments/settings" class="flex items-center gap-2 bg-white/5 px-5 py-3 rounded-2xl border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-300 hover:bg-white/10">
+      <i class="fa-solid fa-gear"></i> Medios de pago
+    </a>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    @for (tab of tabs; track tab.key) {
+      <button (click)="setStatus(tab.key)"
+        class="px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all"
+        [class]="status() === tab.key ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-white/5 text-slate-400 border-white/10 hover:text-white'">
+        {{ tab.label }}
+        @if (tab.key === 'in_review' && pending() > 0) {
+          <span class="ml-2 bg-amber-400 text-black rounded-full px-2 py-0.5">{{ pending() }}</span>
+        }
+      </button>
+    }
+    @if (orderFilter()) {
+      <button (click)="clearOrderFilter()" class="ml-2 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest bg-amber-500/10 text-amber-300 border border-amber-500/30">
+        Solo orden TW-{{ orderFilter() }} <i class="fa-solid fa-xmark ml-1"></i>
+      </button>
+    }
+  </div>
+
+  @if (notice()) {
+    <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm font-bold text-emerald-300">
+      <i class="fa-solid fa-circle-check mr-2"></i>{{ notice() }}
+    </div>
+  }
+  @if (error()) {
+    <div class="rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm font-bold text-red-300">
+      <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ error() }}
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="text-slate-400 text-sm">Cargando…</p>
+  } @else if (items().length === 0) {
+    <div class="glass-card rounded-[2rem] p-12 text-center text-slate-400">
+      <i class="fa-solid fa-inbox text-4xl mb-4 text-slate-600"></i>
+      <p class="font-bold">{{ status() === 'in_review' ? 'No hay comprobantes pendientes.' : 'No hay pagos en esta lista.' }}</p>
+    </div>
+  } @else {
+    <div class="space-y-6">
+      @for (item of items(); track item.id) {
+        <div class="glass-card rounded-[2rem] border overflow-hidden"
+          [class]="item.is_overdue ? 'border-amber-500/40' : 'border-white/10'">
+          <div class="grid md:grid-cols-[280px_1fr] gap-0">
+            <!-- Comprobante -->
+            <div class="bg-black/30 flex items-center justify-center min-h-[280px] p-4">
+              @if (item.proof && images()[item.proof.id]) {
+                <img [src]="images()[item.proof.id]" alt="Comprobante de pago"
+                  (click)="zoomed.set(images()[item.proof.id])"
+                  class="max-h-[360px] w-auto rounded-xl cursor-zoom-in shadow-2xl" />
+              } @else {
+                <i class="fa-solid fa-image text-4xl text-slate-600"></i>
+              }
+            </div>
+
+            <!-- Datos -->
+            <div class="p-6 md:p-8 space-y-5">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">{{ item.raffle }} · {{ item.envelope }}</p>
+                  <p class="text-2xl font-black text-white tracking-tight">{{ item.code }}</p>
+                </div>
+                <div class="text-right">
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">Debe llegar</p>
+                  <p class="text-3xl font-black text-yellow-400">$ {{ money(item.amount) }}</p>
+                  @if (item.discount_percent > 0) {
+                    <p class="text-[10px] font-bold text-emerald-400">con {{ item.discount_percent | number:'1.0-0' }}% de descuento</p>
+                  }
+                </div>
+              </div>
+
+              @if (item.proof?.is_duplicate) {
+                <div class="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs font-bold text-red-300">
+                  <i class="fa-solid fa-copy mr-2"></i>Posible duplicado: esta misma imagen ya se subió en la orden TW-{{ item.proof?.duplicate_order_id }}.
+                </div>
+              }
+              @if (item.is_overdue) {
+                <div class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-300">
+                  <i class="fa-solid fa-clock mr-2"></i>Venció el plazo de verificación. Las boletas siguen apartadas hasta que decidas.
+                </div>
+              }
+
+              <div class="grid sm:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">Comprador</p>
+                  <p class="font-bold text-slate-200">{{ item.buyer.name }}</p>
+                  <p class="text-slate-400">CC {{ item.buyer.document }} · {{ item.buyer.phone }}</p>
+                  <p class="text-slate-400">{{ item.buyer.email }}</p>
+                </div>
+                <div>
+                  <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">Pago</p>
+                  <p class="font-bold text-slate-200">{{ item.proof?.payment_method || 'Medio no indicado' }}</p>
+                  <p class="text-slate-400">Subido {{ item.proof?.uploaded_at | date:'d MMM, h:mm a' }}</p>
+                  @if (item.status === 'in_review') {
+                    <p class="text-slate-400">Verificar antes de {{ item.review_due_at | date:'d MMM, h:mm a' }}</p>
+                  } @else {
+                    <p class="text-slate-400">{{ item.status === 'paid' ? 'Aprobado' : 'Rechazado' }} por {{ item.reviewer }} · {{ item.reviewed_at | date:'d MMM, h:mm a' }}</p>
+                  }
+                </div>
+              </div>
+
+              <div>
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">{{ item.tickets.length }} boletas</p>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (t of item.tickets; track t) {
+                    <span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-black font-mono text-indigo-300">{{ t }}</span>
+                  }
+                </div>
+              </div>
+
+              @if (item.status === 'rejected' && item.rejection_reason) {
+                <p class="text-sm text-red-300"><strong>Motivo:</strong> {{ item.rejection_reason }}</p>
+              }
+
+              @if (item.status === 'in_review') {
+                @if (rejectingId() === item.id) {
+                  <div class="space-y-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
+                    <p class="text-xs font-black uppercase tracking-widest text-red-300">Motivo del rechazo (se le envía al comprador)</p>
+                    <div class="flex flex-wrap gap-2">
+                      @for (r of quickReasons; track r) {
+                        <button type="button" (click)="rejectReason = r" class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-300 hover:bg-white/10">{{ r }}</button>
+                      }
+                    </div>
+                    <textarea [(ngModel)]="rejectReason" rows="2" maxlength="500"
+                      class="w-full rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-slate-200 focus:border-red-400 outline-none"
+                      placeholder="Escribe el motivo…"></textarea>
+                    <div class="flex gap-3">
+                      <button (click)="confirmReject(item)" [disabled]="rejectReason.trim().length < 5 || busyId() === item.id"
+                        class="px-5 py-3 rounded-2xl bg-red-600 text-white text-[10px] font-black uppercase tracking-widest disabled:opacity-40">
+                        Rechazar y liberar boletas
+                      </button>
+                      <button (click)="rejectingId.set(null)" class="px-5 py-3 rounded-2xl bg-white/5 text-slate-300 text-[10px] font-black uppercase tracking-widest">Cancelar</button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="flex flex-wrap gap-3 pt-2">
+                    <button (click)="approve(item)" [disabled]="busyId() === item.id"
+                      class="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest disabled:opacity-40">
+                      <i class="fa-solid fa-check mr-2"></i>{{ busyId() === item.id ? 'Procesando…' : 'Aprobar pago' }}
+                    </button>
+                    <button (click)="startReject(item)" [disabled]="busyId() === item.id"
+                      class="px-6 py-3.5 rounded-2xl bg-white/5 border border-red-500/40 text-red-300 hover:bg-red-500/10 text-[10px] font-black uppercase tracking-widest">
+                      <i class="fa-solid fa-xmark mr-2"></i>Rechazar
+                    </button>
+                  </div>
+                }
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (lastPage() > 1) {
+      <div class="flex justify-center gap-2">
+        <button (click)="goTo(page() - 1)" [disabled]="page() <= 1" class="px-4 py-2 rounded-xl bg-white/5 text-slate-300 disabled:opacity-30">‹</button>
+        <span class="px-4 py-2 text-slate-400 text-sm">{{ page() }} / {{ lastPage() }}</span>
+        <button (click)="goTo(page() + 1)" [disabled]="page() >= lastPage()" class="px-4 py-2 rounded-xl bg-white/5 text-slate-300 disabled:opacity-30">›</button>
+      </div>
+    }
+  }
+</div>
+
+@if (zoomed()) {
+  <div (click)="zoomed.set(null)" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-6 cursor-zoom-out">
+    <img [src]="zoomed()" alt="Comprobante ampliado" class="max-h-full max-w-full rounded-xl" />
+  </div>
+}
