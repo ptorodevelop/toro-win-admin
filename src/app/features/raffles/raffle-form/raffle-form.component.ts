@@ -1,9 +1,9 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { RaffleService } from '../../../core/services/raffle.service';
-import { Raffle } from '../../../core/models/raffle.interface';
+import { RaffleEnvelopeSetting } from '../../../core/models/raffle.interface';
 import { environment } from '../../../../environments/environment';
 
 @Component({
@@ -60,10 +60,20 @@ import { environment } from '../../../../environments/environment';
                 <input id="ticket_price" formControlName="ticket_price" type="number" min="0" step="0.01" class="block w-full rounded-2xl bg-black/40 text-white placeholder-slate-600 focus:border-indigo-500 focus:ring-indigo-500 text-sm px-6 py-4 border border-white/10 outline-none transition-all">
              </div>
 
-             <!-- Total Tickets (number_to) -->
-             <div>
-                <label for="number_to" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Volumen de Emisión</label>
-                <input id="number_to" formControlName="number_to" type="number" min="1" class="block w-full rounded-2xl bg-black/40 text-white placeholder-slate-600 focus:border-indigo-500 focus:ring-indigo-500 text-sm px-6 py-4 border border-white/10 outline-none transition-all">
+             <!-- Rango de boletas (number_from / number_to) -->
+             <div class="grid grid-cols-2 gap-4">
+               <div>
+                  <label for="number_from" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Número Inicial</label>
+                  <input id="number_from" formControlName="number_from" type="number" min="0" class="block w-full rounded-2xl bg-black/40 text-white placeholder-slate-600 focus:border-indigo-500 focus:ring-indigo-500 text-sm px-6 py-4 border border-white/10 outline-none transition-all disabled:opacity-50">
+               </div>
+               <div>
+                  <label for="number_to" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Número Final</label>
+                  <input id="number_to" formControlName="number_to" type="number" min="1" class="block w-full rounded-2xl bg-black/40 text-white placeholder-slate-600 focus:border-indigo-500 focus:ring-indigo-500 text-sm px-6 py-4 border border-white/10 outline-none transition-all disabled:opacity-50">
+               </div>
+               <p class="col-span-2 text-[10px] text-slate-500 -mt-2">
+                 {{ totalTickets }} boletas. Usa 0 a 999 para jugar con las 3 últimas cifras de la lotería.
+                 <span *ngIf="isEditing">El rango no se puede cambiar después de crear la rifa.</span>
+               </p>
              </div>
 
              <!-- End Date (draw_at) -->
@@ -87,6 +97,59 @@ import { environment } from '../../../../environments/environment';
              </div>
            </div>
 
+           <!-- Paquetes (sobres) de la rifa: mínimo y % de descuento -->
+           <div class="pt-8 border-t border-white/10">
+             <div class="flex items-center justify-between mb-2">
+               <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-400">Paquetes de la Rifa</h3>
+               <span class="text-[10px] text-slate-500">Precio base: $ {{ ticketPrice | number:'1.0-2' }} c/u</span>
+             </div>
+             <p class="text-xs text-slate-500 mb-6">Activa los paquetes que se venden en esta rifa y define el mínimo de boletas y el descuento de cada uno. Las boletas extra se cobran al mismo precio con descuento.</p>
+
+             <div *ngIf="envelopes.length === 0" class="text-xs text-slate-500 italic">No hay paquetes activos para configurar.</div>
+
+             <div formArrayName="envelopes" class="space-y-4">
+               <div *ngFor="let group of envelopes.controls; let i = index" [formGroupName]="i"
+                 class="rounded-2xl border p-5 transition-all"
+                 [ngClass]="group.get('included')?.value ? 'border-indigo-500/40 bg-indigo-500/5' : 'border-white/10 bg-black/20 opacity-60'">
+
+                 <div class="flex flex-col md:flex-row md:items-center gap-4">
+                   <label class="flex items-center gap-3 md:w-1/3 cursor-pointer">
+                     <input type="checkbox" formControlName="included" class="h-5 w-5 accent-indigo-500 cursor-pointer" [attr.aria-label]="'Incluir ' + group.get('name')?.value">
+                     <i class="fa-solid {{ group.get('icon')?.value }} text-indigo-300"></i>
+                     <span class="text-sm font-black text-white">{{ group.get('name')?.value }}</span>
+                   </label>
+
+                   <div class="grid grid-cols-2 gap-4 flex-1" *ngIf="group.get('included')?.value">
+                     <div>
+                       <label [for]="'min_tickets_' + i" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Mínimo de boletas</label>
+                       <input [id]="'min_tickets_' + i" formControlName="min_tickets" type="number" min="1" step="1" class="block w-full rounded-xl bg-black/40 text-white text-sm px-4 py-3 border border-white/10 outline-none focus:border-indigo-500">
+                     </div>
+                     <div>
+                       <label [for]="'discount_' + i" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Descuento (%)</label>
+                       <input [id]="'discount_' + i" formControlName="discount_percent" type="number" min="0" max="100" step="0.5" class="block w-full rounded-xl bg-black/40 text-white text-sm px-4 py-3 border border-white/10 outline-none focus:border-indigo-500">
+                     </div>
+                   </div>
+                 </div>
+
+                 <div *ngIf="group.get('included')?.value" class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                   <span class="text-slate-300">
+                     {{ group.get('min_tickets')?.value || 0 }} × $ {{ unitPrice(group) | number:'1.0-2' }} =
+                     <strong class="text-white">$ {{ packTotal(group) | number:'1.0-0' }}</strong>
+                     <span *ngIf="discountOf(group) > 0" class="text-slate-500 line-through ml-2">$ {{ (group.get('min_tickets')?.value || 0) * ticketPrice | number:'1.0-0' }}</span>
+                   </span>
+                   <label class="flex items-center gap-2 text-slate-400 cursor-pointer">
+                     <input type="checkbox" formControlName="is_active" class="accent-emerald-500"> Visible para la venta
+                   </label>
+                   <span *ngIf="group.invalid" class="w-full text-red-400 font-bold">El mínimo debe ser al menos 1 y el descuento entre 0 y 100.</span>
+                 </div>
+               </div>
+             </div>
+
+             <p *ngIf="envelopes.length > 0 && includedCount === 0" class="mt-4 text-xs font-bold text-amber-400">
+               <i class="fa-solid fa-triangle-exclamation mr-1"></i> Incluye al menos un paquete: sin paquetes no se pueden vender boletas.
+             </p>
+           </div>
+
            <div *ngIf="successMessage" class="rounded-2xl bg-emerald-500/10 p-6 border border-emerald-500/30">
              <div class="text-[10px] text-emerald-400 font-black tracking-widest uppercase"><i class="fa-solid fa-check-circle mr-2"></i> {{ successMessage }}</div>
            </div>
@@ -96,7 +159,7 @@ import { environment } from '../../../../environments/environment';
            </div>
 
            <div class="flex justify-end pt-8 border-t border-white/10">
-              <button type="submit" [disabled]="raffleForm.invalid || isSaving" class="inline-flex justify-center items-center px-10 py-5 btn-premium shadow-xl rounded-2xl text-white font-black text-xs uppercase tracking-widest disabled:opacity-50 transition-all">
+              <button type="submit" [disabled]="raffleForm.invalid || isSaving || includedCount === 0" class="inline-flex justify-center items-center px-10 py-5 btn-premium shadow-xl rounded-2xl text-white font-black text-xs uppercase tracking-widest disabled:opacity-50 transition-all">
                 <i *ngIf="!isSaving" class="fa-solid fa-floppy-disk mr-3 text-lg"></i>
                 <svg *ngIf="isSaving" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                 {{ isSaving ? 'Guardando Registro...' : (isEditing ? 'Sellar Cambios' : 'Acuñar Oficialmente') }}
@@ -128,17 +191,70 @@ export class RaffleFormComponent implements OnInit {
     description: [''],
     prize_description: ['', Validators.required],
     ticket_price: [0, [Validators.required, Validators.min(0)]],
-    number_from: [1], // Usually defaults to 1
+    number_from: [1, [Validators.required, Validators.min(0)]],
     number_to: [100, [Validators.required, Validators.min(1)]],
-    draw_at: ['', Validators.required]
+    draw_at: ['', Validators.required],
+    envelopes: this.fb.array([])
   });
+
+  get envelopes(): FormArray {
+    return this.raffleForm.get('envelopes') as FormArray;
+  }
+
+  get ticketPrice(): number {
+    return Number(this.raffleForm.get('ticket_price')?.value) || 0;
+  }
+
+  get totalTickets(): number {
+    const from = Number(this.raffleForm.get('number_from')?.value) || 0;
+    const to = Number(this.raffleForm.get('number_to')?.value) || 0;
+    return Math.max(0, to - from + 1);
+  }
+
+  get includedCount(): number {
+    return this.envelopes.controls.filter(g => g.get('included')?.value).length;
+  }
+
+  discountOf(group: AbstractControl): number {
+    return Math.min(Math.max(Number(group.get('discount_percent')?.value) || 0, 0), 100);
+  }
+
+  /** Mismo cálculo que el backend (RaffleEnvelope::unitPriceFor / priceFor). */
+  unitPrice(group: AbstractControl): number {
+    return Math.round(this.ticketPrice * (1 - this.discountOf(group) / 100) * 100) / 100;
+  }
+
+  packTotal(group: AbstractControl): number {
+    return Math.round((Number(group.get('min_tickets')?.value) || 0) * this.unitPrice(group));
+  }
 
   ngOnInit() {
     this.raffleId = this.route.snapshot.paramMap.get('id');
     if (this.raffleId) {
       this.isEditing = true;
+      // El rango define las boletas ya generadas: no se edita.
+      this.raffleForm.get('number_from')?.disable();
+      this.raffleForm.get('number_to')?.disable();
       this.loadRaffle(this.raffleId);
+    } else {
+      this.raffleService.getEnvelopeOptions().subscribe({
+        next: (options) => this.setEnvelopes(options),
+        error: () => this.errorMessage = 'No se pudieron cargar los paquetes.'
+      });
     }
+  }
+
+  private setEnvelopes(settings: RaffleEnvelopeSetting[]) {
+    this.envelopes.clear();
+    settings.forEach(s => this.envelopes.push(this.fb.group({
+      envelope_id: [s.envelope_id],
+      name: [s.name],
+      icon: [s.icon || 'fa-envelope'],
+      included: [this.isEditing ? s.included : true],
+      is_active: [s.is_active ?? true],
+      min_tickets: [s.min_tickets || 1, [Validators.required, Validators.min(1)]],
+      discount_percent: [Number(s.discount_percent) || 0, [Validators.required, Validators.min(0), Validators.max(100)]],
+    })));
   }
 
   loadRaffle(id: string) {
@@ -159,10 +275,11 @@ export class RaffleFormComponent implements OnInit {
           description: r.description,
           prize_description: r.prize_description,
           ticket_price: r.ticket_price,
-          number_from: r.number_from || 1,
+          number_from: r.number_from ?? 1,
           number_to: r.number_to,
           draw_at: safeFormatDate(r.draw_at)
         });
+        this.setEnvelopes(r.envelopes || []);
       },
       error: () => this.errorMessage = 'No se pudo cargar la rifa'
     });
@@ -188,8 +305,16 @@ export class RaffleFormComponent implements OnInit {
     const formData = new FormData();
     const formVals = this.raffleForm.value;
 
-    Object.keys(formVals).forEach(key => {
+    Object.keys(formVals).filter(key => key !== 'envelopes').forEach(key => {
       formData.append(key, formVals[key]);
+    });
+
+    // Paquetes incluidos con su mínimo y descuento (multipart: envelopes[i][campo])
+    (formVals.envelopes as any[]).filter(e => e.included).forEach((e, i) => {
+      formData.append(`envelopes[${i}][envelope_id]`, String(e.envelope_id));
+      formData.append(`envelopes[${i}][min_tickets]`, String(e.min_tickets));
+      formData.append(`envelopes[${i}][discount_percent]`, String(e.discount_percent));
+      formData.append(`envelopes[${i}][is_active]`, e.is_active ? '1' : '0');
     });
 
     if (this.selectedFile) {
@@ -216,8 +341,10 @@ export class RaffleFormComponent implements OnInit {
       error: (err) => {
         this.isSaving = false;
         // Transformar Laravel Validation Error a un mensaje legible
-        if (err.error?.errors) {
-            const errs = Object.values(err.error.errors).flat().join('\\n');
+        // La API devuelve los errores de validación en `data` (BaseFormRequest); otras versiones en `errors`
+        const validationErrors = err.error?.errors || (err.status === 422 ? err.error?.data : null);
+        if (validationErrors) {
+            const errs = Object.values(validationErrors).flat().join('\n');
             this.errorMessage = errs;
         } else {
             this.errorMessage = err.error?.message || err.message || 'Error grave al comunicarse con el servidor.';
