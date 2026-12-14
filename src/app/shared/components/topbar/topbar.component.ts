@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, output } from '@angular/core';
 import { AuthService } from '../../../core/services/auth.service';
 import { Router } from '@angular/router';
 
@@ -9,7 +9,7 @@ import { Router } from '@angular/router';
     <header class="h-20 glass-nav flex items-center justify-between px-8 w-full z-10 transition-colors duration-200">
       <div class="flex items-center">
         <!-- Hamburger Menu for Mobile -->
-        <button class="md:hidden text-slate-400 hover:text-white mr-4 transition">
+        <button type="button" (click)="menuToggle.emit()" aria-label="Abrir menú" class="md:hidden text-slate-400 hover:text-white p-3 -ml-3 mr-1 transition">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
         </button>
         <span class="text-sm font-black tracking-widest uppercase text-slate-400 hidden sm:block">Centro de <span class="text-white">Operaciones</span></span>
@@ -28,6 +28,7 @@ import { Router } from '@angular/router';
 export class TopbarComponent {
   authService = inject(AuthService);
   router = inject(Router);
+  menuToggle = output<void>();
 
   logout() {
     this.authService.logout();
