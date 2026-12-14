@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -36,6 +36,8 @@ export class PaymentReviewsComponent implements OnInit, OnDestroy {
   zoomed = signal<string | null>(null);
 
   busyId = signal<number | null>(null);
+  /** Pago que espera confirmación en el modal. */
+  approving = signal<PaymentReview | null>(null);
   rejectingId = signal<number | null>(null);
   rejectReason = '';
   readonly quickReasons = [
@@ -101,9 +103,13 @@ export class PaymentReviewsComponent implements OnInit, OnDestroy {
     });
   }
 
-  approve(item: PaymentReview) {
-    const total = item.amount.toLocaleString('es-CO');
-    if (!confirm(`¿Confirmas que recibiste $${total} de ${item.buyer.name} (${item.code})?\n\nSe marcarán las boletas como pagadas y se le enviará el correo de confirmación.`)) return;
+  @HostListener('document:keydown.escape')
+  cancelApprove() {
+    if (this.busyId() === null) this.approving.set(null);
+  }
+
+  confirmApprove(item: PaymentReview) {
+    if (this.busyId() !== null) return;
     this.decide(item, this.service.approve(item.id), `${item.code} aprobado. Las boletas quedaron pagadas.`);
   }
 
@@ -125,6 +131,7 @@ export class PaymentReviewsComponent implements OnInit, OnDestroy {
     request.subscribe({
       next: () => {
         this.busyId.set(null);
+        this.approving.set(null);
         this.rejectingId.set(null);
         this.items.update(list => list.filter(i => i.id !== item.id));
         this.pending.update(n => Math.max(0, n - 1));
@@ -132,6 +139,7 @@ export class PaymentReviewsComponent implements OnInit, OnDestroy {
       },
       error: err => {
         this.busyId.set(null);
+        this.approving.set(null);
         this.error.set(err?.error?.message || 'No se pudo procesar la decisión.');
         this.load();
       },
