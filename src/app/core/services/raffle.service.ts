@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Raffle } from '../models/raffle.interface';
+import { Raffle, RaffleEnvelopeSetting } from '../models/raffle.interface';
 import { RaffleStats } from '../models/raffle-stats.interface';
 
 @Injectable({
@@ -35,9 +35,22 @@ export class RaffleService {
     );
   }
 
+  /** Sobres disponibles para configurar una rifa nueva. */
+  getEnvelopeOptions(): Observable<RaffleEnvelopeSetting[]> {
+    return this.http.get<any>(`${this.baseUrl}/envelope-options`).pipe(
+      map(res => res.data || [])
+    );
+  }
+
   createRaffle(data: Raffle | FormData): Observable<any> {
     return this.http.post<any>(this.baseUrl, data).pipe(
-      map(res => ({ message: res.message, data: res.data || res }))
+      map(res => {
+        // La API responde 200 con status=false en errores de negocio (p. ej. ya hay una rifa activa)
+        if (res.status === false) {
+          throw new Error(res.message || 'No se pudo crear la rifa.');
+        }
+        return { message: res.message, data: res.data || res };
+      })
     );
   }
 

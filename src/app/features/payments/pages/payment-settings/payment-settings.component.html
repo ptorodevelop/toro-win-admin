@@ -1,0 +1,113 @@
+<div class="space-y-8 max-w-4xl">
+  <div>
+    <a routerLink="/payments" class="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-white"><i class="fa-solid fa-arrow-left mr-1"></i> Pagos por verificar</a>
+    <h2 class="text-3xl font-black tracking-tighter uppercase text-slate-100 mt-3">Configuración de <span class="text-indigo-400">pagos</span></h2>
+    <p class="text-slate-400 text-sm font-medium mt-2">Lo que ve el comprador para transferir y cómo te avisamos de cada comprobante.</p>
+  </div>
+
+  @if (loading()) {
+    <p class="text-slate-400 text-sm">Cargando…</p>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()" class="space-y-8">
+      <!-- Verificación -->
+      <div class="glass-card rounded-[2rem] p-8 space-y-6">
+        <h3 class="text-sm font-black uppercase tracking-widest text-slate-300">Verificación</h3>
+
+        <div class="grid md:grid-cols-3 gap-6">
+          <label class="block">
+            <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">WhatsApp que recibe el aviso</span>
+            <input formControlName="review_whatsapp" placeholder="573001234567"
+              class="mt-2 w-full rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-slate-200 focus:border-indigo-400 outline-none" />
+            <span class="text-[11px] text-slate-500">Con indicativo del país, sin +.</span>
+            @if (form.controls.review_whatsapp.invalid || fieldError('review_whatsapp')) {
+              <span class="block text-[11px] text-red-400">{{ fieldError('review_whatsapp') || 'Número no válido.' }}</span>
+            }
+          </label>
+          <label class="block">
+            <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Plazo para verificar (horas)</span>
+            <input type="number" formControlName="review_hours" min="1" max="168"
+              class="mt-2 w-full rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-slate-200 focus:border-indigo-400 outline-none" />
+            <span class="text-[11px] text-slate-500">Al vencer te llega una alerta; las boletas no se liberan solas.</span>
+          </label>
+          <label class="block">
+            <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Reserva para pagar (minutos)</span>
+            <input type="number" formControlName="reservation_minutes" min="5" max="120"
+              class="mt-2 w-full rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-slate-200 focus:border-indigo-400 outline-none" />
+            <span class="text-[11px] text-slate-500">Tiempo para transferir y subir la foto.</span>
+          </label>
+        </div>
+
+        <label class="block max-w-sm">
+          <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Forma de cobro</span>
+          <select formControlName="provider"
+            class="mt-2 w-full rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-slate-200 focus:border-indigo-400 outline-none">
+            <option value="manual" class="bg-slate-900">Transferencia + comprobante (manual)</option>
+            <option value="wompi" class="bg-slate-900">Pasarela Wompi</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Medios de pago -->
+      <div class="glass-card rounded-[2rem] p-8 space-y-5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-black uppercase tracking-widest text-slate-300">Medios de pago</h3>
+          <button type="button" (click)="addMethod()" class="px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-300 hover:bg-white/10">
+            <i class="fa-solid fa-plus mr-1"></i> Agregar banco o billetera
+          </button>
+        </div>
+
+        <div formArrayName="methods" class="space-y-4">
+          @for (m of methods.controls; track m; let i = $index) {
+            <div [formGroupName]="i" class="rounded-2xl border p-5 space-y-4"
+              [class]="m.value.active ? 'border-white/10 bg-white/[0.02]' : 'border-white/5 opacity-60'">
+              <div class="flex flex-wrap items-center gap-3">
+                <i class="fa-solid {{ typeIcon(m.value.type) }} text-indigo-400"></i>
+                <select formControlName="type" class="rounded-xl bg-black/30 border border-white/10 p-2 text-xs text-slate-200 outline-none">
+                  @for (t of types; track t.value) {
+                    <option [value]="t.value" class="bg-slate-900">{{ t.label }}</option>
+                  }
+                </select>
+                <label class="ml-auto flex items-center gap-2 text-xs font-bold text-slate-300 cursor-pointer">
+                  <input type="checkbox" formControlName="active" class="accent-indigo-500" /> Visible al comprador
+                </label>
+                <button type="button" (click)="removeMethod(i)" class="text-slate-500 hover:text-red-400" title="Quitar">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+              <div class="grid md:grid-cols-4 gap-3">
+                <input formControlName="name" placeholder="Nombre (ej. Bancolombia)"
+                  class="rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-slate-200 outline-none focus:border-indigo-400" />
+                <input formControlName="account_type" placeholder="Tipo (Ahorros, Llave, Celular)"
+                  class="rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-slate-200 outline-none focus:border-indigo-400" />
+                <input formControlName="account_number" placeholder="Número, celular o llave"
+                  class="rounded-xl bg-black/30 border p-3 text-sm text-slate-200 outline-none focus:border-indigo-400"
+                  [class]="incomplete(i) ? 'border-amber-500/60' : 'border-white/10'" />
+                <input formControlName="holder" placeholder="Titular"
+                  class="rounded-xl bg-black/30 border border-white/10 p-3 text-sm text-slate-200 outline-none focus:border-indigo-400" />
+              </div>
+              @if (incomplete(i) || fieldError('methods.' + i + '.account_number')) {
+                <p class="text-[11px] text-amber-300">{{ fieldError('methods.' + i + '.account_number') || 'Sin número no se le muestra al comprador.' }}</p>
+              }
+            </div>
+          } @empty {
+            <p class="text-sm text-slate-400">No hay medios de pago. Agrega al menos uno para poder vender.</p>
+          }
+        </div>
+      </div>
+
+      @if (error()) {
+        <div class="rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm font-bold text-red-300">{{ error() }}</div>
+      }
+      @if (saved()) {
+        <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm font-bold text-emerald-300">
+          <i class="fa-solid fa-circle-check mr-2"></i>Configuración guardada.
+        </div>
+      }
+
+      <button type="submit" [disabled]="saving()"
+        class="btn-premium text-white font-black text-[10px] uppercase tracking-widest py-4 px-8 rounded-2xl disabled:opacity-40">
+        {{ saving() ? 'Guardando…' : 'Guardar configuración' }}
+      </button>
+    </form>
+  }
+</div>

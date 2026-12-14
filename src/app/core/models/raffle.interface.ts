@@ -13,4 +13,18 @@ export interface Raffle {
   image_path?: string;
   created_at?: string;
   updated_at?: string;
+  envelopes?: RaffleEnvelopeSetting[];
+}
+
+/** Configuración de un sobre (paquete) dentro de una rifa. */
+export interface RaffleEnvelopeSetting {
+  envelope_id: number;
+  name: string;
+  icon?: string;
+  color?: string;
+  included: boolean;
+  is_active: boolean;
+  min_tickets: number;
+  discount_percent: number;
+  unit_price?: number;
 }
