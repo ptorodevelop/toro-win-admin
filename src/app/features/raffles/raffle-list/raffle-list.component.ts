@@ -41,7 +41,7 @@ import { Raffle } from '../../../core/models/raffle.interface';
                     <td class="px-8 py-6 whitespace-nowrap">
                       <div class="flex flex-col">
                         <span class="text-base font-black text-white tracking-tight">{{ r.name }}</span>
-                        <span class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-1">Sorteo: {{ r.draw_at | date }}</span>
+                        <span class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-1">Sorteo: {{ r.draw_at | date:'MMM d, y, h:mm a':'-0500' }}</span>
                       </div>
                     </td>
                     <td class="px-8 py-6 whitespace-nowrap text-sm font-bold text-slate-300">
