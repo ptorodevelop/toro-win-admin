@@ -5,10 +5,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PaymentReview, PaymentService, ReviewStatus } from '../../services/payment.service';
 
 @Component({
-  selector: 'app-payment-reviews',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  templateUrl: './payment-reviews.component.html',
+    selector: 'app-payment-reviews',
+    imports: [CommonModule, FormsModule, RouterLink],
+    templateUrl: './payment-reviews.component.html'
 })
 export class PaymentReviewsComponent implements OnInit, OnDestroy {
   private readonly service = inject(PaymentService);

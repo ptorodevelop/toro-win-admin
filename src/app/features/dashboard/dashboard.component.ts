@@ -8,10 +8,9 @@ import { Chart, registerables } from 'chart.js';
 Chart.register(...registerables);
 
 @Component({
-  selector: 'app-dashboard',
-  standalone: true,
-  imports: [CommonModule, RouterLink, CurrencyPipe],
-  templateUrl: './dashboard.component.html'
+    selector: 'app-dashboard',
+    imports: [CommonModule, RouterLink, CurrencyPipe],
+    templateUrl: './dashboard.component.html'
 })
 export class DashboardComponent implements OnInit {
   private raffleService = inject(RaffleService);

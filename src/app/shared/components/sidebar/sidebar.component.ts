@@ -2,10 +2,9 @@ import { Component, HostListener, input, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 @Component({
-  selector: 'app-sidebar',
-  standalone: true,
-  imports: [RouterLink, RouterLinkActive],
-  template: `
+    selector: 'app-sidebar',
+    imports: [RouterLink, RouterLinkActive],
+    template: `
     @if (open()) {
       <div class="fixed inset-0 z-30 bg-black/60 md:hidden" (click)="closed.emit()"></div>
     }

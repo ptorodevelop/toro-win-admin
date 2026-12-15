@@ -1,13 +1,12 @@
 import { Component, EventEmitter, Input, Output, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { PartnerService, Partner } from '../../services/partner.service';
 
 @Component({
-  selector: 'app-partner-form-modal',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  templateUrl: './partner-form-modal.component.html'
+    selector: 'app-partner-form-modal',
+    imports: [ReactiveFormsModule],
+    templateUrl: './partner-form-modal.component.html'
 })
 export class PartnerFormModalComponent implements OnInit {
   @Input() partner: Partner | null = null;
