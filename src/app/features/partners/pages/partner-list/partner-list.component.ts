@@ -6,10 +6,9 @@ import { PartnerFormModalComponent } from '../../components/partner-form-modal/p
 import { RaffleService } from '../../../../core/services/raffle.service';
 
 @Component({
-  selector: 'app-partner-list',
-  standalone: true,
-  imports: [CommonModule, FormsModule, PartnerFormModalComponent],
-  templateUrl: './partner-list.component.html'
+    selector: 'app-partner-list',
+    imports: [CommonModule, FormsModule, PartnerFormModalComponent],
+    templateUrl: './partner-list.component.html'
 })
 export class PartnerListComponent implements OnInit {
   partners: Partner[] = [];

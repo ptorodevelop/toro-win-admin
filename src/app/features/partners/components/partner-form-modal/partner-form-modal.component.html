@@ -31,7 +31,9 @@
         </div>
 
         <div>
-          <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Código Referido <span *ngIf="!partner" class="text-slate-600 font-normal lowercase">(Opcional)</span></label>
+          <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Código Referido @if (!partner) {
+            <span class="text-slate-600 font-normal lowercase">(Opcional)</span>
+          }</label>
           <div class="flex">
             <span class="inline-flex items-center px-6 py-4 rounded-l-2xl border border-r-0 border-white/10 bg-black/60 text-slate-500 text-xs font-black tracking-widest">
               ?ref=
@@ -66,8 +68,12 @@
         Cancelar
       </button>
       <button (click)="save()" [disabled]="isSubmitting" class="btn-premium text-white font-black text-[10px] uppercase tracking-widest py-3 px-8 rounded-2xl transition-all shadow-xl flex items-center gap-3 disabled:opacity-50">
-        <i class="fa-solid fa-spinner fa-spin" *ngIf="isSubmitting"></i>
-        <i class="fa-solid fa-floppy-disk" *ngIf="!isSubmitting"></i>
+        @if (isSubmitting) {
+          <i class="fa-solid fa-spinner fa-spin"></i>
+        }
+        @if (!isSubmitting) {
+          <i class="fa-solid fa-floppy-disk"></i>
+        }
         {{ isSubmitting ? 'Guardando...' : 'Confirmar' }}
       </button>
     </div>
