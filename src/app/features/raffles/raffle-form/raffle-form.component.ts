@@ -6,6 +6,12 @@ import { RaffleService } from '../../../core/services/raffle.service';
 import { RaffleEnvelopeSetting } from '../../../core/models/raffle.interface';
 import { environment } from '../../../../environments/environment';
 
+/** Valor para FormData: los interruptores viajan como "1"/"0" (Laravel no acepta "true"/"false") y null como vacío. */
+function toFormValue(value: unknown): string {
+  if (typeof value === 'boolean') return value ? '1' : '0';
+  return value === null || value === undefined ? '' : String(value);
+}
+
 /** Convierte una fecha ISO al valor "YYYY-MM-DDTHH:mm" de un input datetime-local en hora de Colombia. */
 export function toBogotaInputValue(iso: string): string {
   const date = new Date(iso);
@@ -97,6 +103,74 @@ export function toBogotaInputValue(iso: string): string {
               <input id="draw_at" formControlName="draw_at" type="datetime-local" class="block w-full rounded-2xl bg-black/40 text-white placeholder-slate-600 focus:border-indigo-500 focus:ring-indigo-500 text-sm px-6 py-4 border border-white/10 outline-none transition-all [color-scheme:dark]">
             </div>
     
+            <!-- Experiencia del cliente: cada campaña decide qué funciones usa -->
+            <div class="md:col-span-2 rounded-3xl border border-white/10 bg-white/[0.03] p-6 space-y-4">
+              <div>
+                <h3 class="text-[10px] font-black uppercase tracking-widest text-indigo-300">Experiencia del cliente</h3>
+                <p class="text-xs text-slate-400 mt-1">Activa o desactiva estas funciones solo para esta campaña.</p>
+              </div>
+
+              <div>
+                <label for="lottery_name" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Lotería con la que juega</label>
+                <input id="lottery_name" formControlName="lottery_name" type="text" maxlength="120" placeholder="Ej: Lotería de Risaralda"
+                  class="block w-full rounded-2xl bg-black/40 text-white placeholder-slate-600 text-sm px-6 py-4 border border-white/10 outline-none focus:border-indigo-500">
+                <p class="text-[11px] text-slate-500 mt-1">Aparece en el resultado de la tienda y en el aviso por WhatsApp.</p>
+              </div>
+
+              <div class="grid gap-3 md:grid-cols-2">
+                <label class="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 cursor-pointer hover:border-indigo-500/40">
+                  <input type="checkbox" formControlName="show_countdown" class="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500">
+                  <span>
+                    <span class="block text-sm font-bold text-white">Contador regresivo</span>
+                    <span class="block text-xs text-slate-400 mt-0.5">Muestra en la tienda cuánto falta para el sorteo.</span>
+                  </span>
+                </label>
+                <label class="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 cursor-pointer hover:border-indigo-500/40">
+                  <input type="checkbox" formControlName="show_result_publicly" class="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500">
+                  <span>
+                    <span class="block text-sm font-bold text-white">Resultado en la tienda</span>
+                    <span class="block text-xs text-slate-400 mt-0.5">Muestra el número ganador en la tienda después del sorteo.</span>
+                  </span>
+                </label>
+                <label class="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 cursor-pointer hover:border-indigo-500/40">
+                  <input type="checkbox" formControlName="show_winner_name" class="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500">
+                  <span>
+                    <span class="block text-sm font-bold text-white">Nombre del ganador</span>
+                    <span class="block text-xs text-slate-400 mt-0.5">Muestra solo su nombre e inicial, por ejemplo "Pedro T.".</span>
+                  </span>
+                </label>
+                <label class="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 cursor-pointer hover:border-indigo-500/40">
+                  <input type="checkbox" formControlName="announce_result_to_participants" class="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500">
+                  <span>
+                    <span class="block text-sm font-bold text-white">Avisar el resultado por WhatsApp</span>
+                    <span class="block text-xs text-slate-400 mt-0.5">Envía el número ganador a todos los que compraron. El ganador recibe su propio mensaje.</span>
+                  </span>
+                </label>
+                <label class="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 cursor-pointer hover:border-indigo-500/40">
+                  <input type="checkbox" formControlName="payment_reminder_enabled" class="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500">
+                  <span>
+                    <span class="block text-sm font-bold text-white">Recordatorio de pago</span>
+                    <span class="block text-xs text-slate-400 mt-0.5">Avisa por WhatsApp a quien reservó y no ha subido el comprobante.</span>
+                  </span>
+                </label>
+              </div>
+
+              <div class="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label for="payment_reminder_minutes_before" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Recordar minutos antes de vencer</label>
+                  <input id="payment_reminder_minutes_before" formControlName="payment_reminder_minutes_before" type="number" min="1" max="30"
+                    class="block w-full rounded-2xl bg-black/40 text-white text-sm px-6 py-4 border border-white/10 outline-none focus:border-indigo-500">
+                  <p class="text-[11px] text-slate-500 mt-1">Entre 1 y 30. La reserva dura lo configurado en Medios de pago.</p>
+                </div>
+                <div>
+                  <label for="result_display_days" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Días que se muestra el resultado</label>
+                  <input id="result_display_days" formControlName="result_display_days" type="number" min="1" max="60"
+                    class="block w-full rounded-2xl bg-black/40 text-white text-sm px-6 py-4 border border-white/10 outline-none focus:border-indigo-500">
+                  <p class="text-[11px] text-slate-500 mt-1">Entre 1 y 60 días después del sorteo.</p>
+                </div>
+              </div>
+            </div>
+
             <!-- Image Path Upload -->
             <div class="md:col-span-2">
               <label for="image_path" class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">Arte Promocional Oficial</label>
@@ -230,6 +304,15 @@ export class RaffleFormComponent implements OnInit {
     number_from: [1, [Validators.required, Validators.min(0)]],
     number_to: [100, [Validators.required, Validators.min(1)]],
     draw_at: ['', Validators.required],
+    // Experiencia del cliente (por campaña); los valores iniciales son los mismos de la API.
+    lottery_name: [''],
+    show_countdown: [true],
+    show_result_publicly: [true],
+    show_winner_name: [true],
+    announce_result_to_participants: [true],
+    payment_reminder_enabled: [true],
+    payment_reminder_minutes_before: [5, [Validators.required, Validators.min(1), Validators.max(30)]],
+    result_display_days: [7, [Validators.required, Validators.min(1), Validators.max(60)]],
     envelopes: this.fb.array([])
   });
 
@@ -315,7 +398,15 @@ export class RaffleFormComponent implements OnInit {
           ticket_price: r.ticket_price,
           number_from: r.number_from ?? 1,
           number_to: r.number_to,
-          draw_at: safeFormatDate(r.draw_at)
+          draw_at: safeFormatDate(r.draw_at),
+          lottery_name: r.lottery_name ?? '',
+          show_countdown: r.show_countdown ?? true,
+          show_result_publicly: r.show_result_publicly ?? true,
+          show_winner_name: r.show_winner_name ?? true,
+          announce_result_to_participants: r.announce_result_to_participants ?? true,
+          payment_reminder_enabled: r.payment_reminder_enabled ?? true,
+          payment_reminder_minutes_before: r.payment_reminder_minutes_before ?? 5,
+          result_display_days: r.result_display_days ?? 7,
         });
         this.setEnvelopes(r.envelopes || []);
       },
@@ -344,7 +435,7 @@ export class RaffleFormComponent implements OnInit {
     const formVals = this.raffleForm.value;
 
     Object.keys(formVals).filter(key => key !== 'envelopes').forEach(key => {
-      formData.append(key, formVals[key]);
+      formData.append(key, toFormValue(formVals[key]));
     });
 
     // Paquetes incluidos con su mínimo y descuento (multipart: envelopes[i][campo])
