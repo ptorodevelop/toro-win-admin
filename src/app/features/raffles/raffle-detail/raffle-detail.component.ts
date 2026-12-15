@@ -7,10 +7,9 @@ import { Raffle } from '../../../core/models/raffle.interface';
 import { RaffleStats } from '../../../core/models/raffle-stats.interface';
 
 @Component({
-  selector: 'app-raffle-detail',
-  standalone: true,
-  imports: [CommonModule, CurrencyPipe, PercentPipe, DatePipe, ReactiveFormsModule, RouterLink],
-  template: `
+    selector: 'app-raffle-detail',
+    imports: [CommonModule, CurrencyPipe, PercentPipe, DatePipe, ReactiveFormsModule, RouterLink],
+    template: `
     <div *ngIf="raffle; else loading" class="space-y-8">
       
       <!-- Header Area -->

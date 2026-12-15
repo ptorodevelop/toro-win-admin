@@ -4,10 +4,9 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
 
 @Component({
-  selector: 'app-layout',
-  standalone: true,
-  imports: [RouterOutlet, SidebarComponent, TopbarComponent],
-  template: `
+    selector: 'app-layout',
+    imports: [RouterOutlet, SidebarComponent, TopbarComponent],
+    template: `
     <div class="flex h-screen bg-transparent">
       <app-sidebar [open]="menuOpen()" (closed)="menuOpen.set(false)"></app-sidebar>
       <div class="flex-1 flex flex-col md:ml-64 overflow-hidden">

@@ -5,10 +5,9 @@ import { RaffleService } from '../../../core/services/raffle.service';
 import { Raffle } from '../../../core/models/raffle.interface';
 
 @Component({
-  selector: 'app-raffle-list',
-  standalone: true,
-  imports: [CommonModule, RouterLink, CurrencyPipe, DatePipe],
-  template: `
+    selector: 'app-raffle-list',
+    imports: [CommonModule, RouterLink, CurrencyPipe, DatePipe],
+    template: `
     <div class="space-y-8">
       <div class="flex items-center justify-between">
         <h2 class="text-3xl font-black tracking-tighter uppercase text-slate-100">Catálogo de <span class="text-indigo-400">Sobres</span></h2>

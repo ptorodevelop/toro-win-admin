@@ -7,10 +7,9 @@ import { RaffleEnvelopeSetting } from '../../../core/models/raffle.interface';
 import { environment } from '../../../../environments/environment';
 
 @Component({
-  selector: 'app-raffle-form',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
-  template: `
+    selector: 'app-raffle-form',
+    imports: [CommonModule, ReactiveFormsModule, RouterLink],
+    template: `
     <div class="space-y-8 max-w-4xl mx-auto">
       <div class="flex items-center justify-between">
         <h2 class="text-3xl font-black tracking-tighter uppercase text-white">

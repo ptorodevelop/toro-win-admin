@@ -5,10 +5,9 @@ import { RouterLink } from '@angular/router';
 import { PaymentMethod, PaymentService, PaymentSettings } from '../../services/payment.service';
 
 @Component({
-  selector: 'app-payment-settings',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
-  templateUrl: './payment-settings.component.html',
+    selector: 'app-payment-settings',
+    imports: [CommonModule, ReactiveFormsModule, RouterLink],
+    templateUrl: './payment-settings.component.html'
 })
 export class PaymentSettingsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
