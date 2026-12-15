@@ -6,6 +6,20 @@ import { RaffleService } from '../../../core/services/raffle.service';
 import { RaffleEnvelopeSetting } from '../../../core/models/raffle.interface';
 import { environment } from '../../../../environments/environment';
 
+/** Convierte una fecha ISO al valor "YYYY-MM-DDTHH:mm" de un input datetime-local en hora de Colombia. */
+export function toBogotaInputValue(iso: string): string {
+  const date = new Date(iso);
+  if (isNaN(date.getTime())) return '';
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Bogota',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(date).map(p => [p.type, p.value]),
+  );
+  return `${parts['year']}-${parts['month']}-${parts['day']}T${parts['hour']}:${parts['minute']}`;
+}
+
 @Component({
     selector: 'app-raffle-form',
     imports: [CommonModule, ReactiveFormsModule, RouterLink],
@@ -282,8 +296,10 @@ export class RaffleFormComponent implements OnInit {
   loadRaffle(id: string) {
     this.raffleService.getRaffle(id).subscribe({
       next: (r: any) => {
-        // format dates suitable for datetime-local input
-        const safeFormatDate = (d: string) => d ? new Date(d).toISOString().slice(0, 16) : '';
+        // La API envía la fecha en UTC (p. ej. 2027-01-01T01:00:00Z) y la guarda como
+        // hora de Colombia. El input datetime-local debe mostrar la hora de Colombia;
+        // con toISOString() mostraba la hora UTC y cada guardado corría el sorteo 5 horas.
+        const safeFormatDate = (d: string) => d ? toBogotaInputValue(d) : '';
         
         if (r.image_path) {
            // We derive the storage URL from the apiUrl (e.g. replacing /api with /storage/)
