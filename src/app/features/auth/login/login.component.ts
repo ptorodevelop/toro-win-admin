@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { AuthService } from '../../../core/services/auth.service';
 
@@ -49,6 +49,12 @@ import { AuthService } from '../../../core/services/auth.service';
                 </div>
               </div>
     
+              @if (sessionNotice && !errorMessage) {
+                <div class="rounded-xl bg-amber-500/10 p-4 border border-amber-500/30 text-center text-xs font-bold text-amber-300 tracking-wide mt-4">
+                  <i class="fa-solid fa-clock-rotate-left mr-2"></i> {{ sessionNotice }}
+                </div>
+              }
+
               @if (errorMessage) {
                 <div class="rounded-xl bg-red-500/10 p-4 border border-red-500/30 text-center text-xs font-bold text-red-400 tracking-widest uppercase mt-4">
                   <i class="fa-solid fa-triangle-exclamation mr-2"></i> {{ errorMessage }}
@@ -90,6 +96,12 @@ export class LoginComponent {
   isLoading = false;
   errorMessage = '';
 
+  /** Por qué se volvió al login: lo pone el interceptor cuando la API responde 401. */
+  readonly sessionNotice = ({
+    expired: 'Tu sesión terminó: venció o se inició en otro dispositivo. Vuelve a entrar.',
+    disabled: 'Tu usuario fue desactivado. Comunícate con el administrador.',
+  } as Record<string, string>)[inject(ActivatedRoute).snapshot.queryParamMap.get('reason') ?? ''] ?? '';
+
   onSubmit(): void {
     if (this.loginForm.valid) {
       this.isLoading = true;
@@ -97,11 +109,13 @@ export class LoginComponent {
       
       this.authService.login(this.loginForm.value).subscribe({
         next: () => {
-          this.router.navigate(['/']);
+          this.router.navigateByUrl(this.authService.homePath());
           this.isLoading = false;
         },
         error: (err) => {
-          this.errorMessage = 'Credenciales inválidas o error en el servidor.';
+          this.errorMessage = err?.status === 403
+            ? (err.error?.message ?? 'Tu usuario está desactivado.')
+            : 'Credenciales inválidas o error en el servidor.';
           this.isLoading = false;
         }
       });

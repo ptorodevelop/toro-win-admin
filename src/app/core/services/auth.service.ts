@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, tap } from 'rxjs';
+import { BehaviorSubject, Observable, catchError, finalize, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse } from '../models/auth-response.interface';
-import { User } from '../models/user.interface';
+import { User, UserRole } from '../models/user.interface';
 
 @Injectable({
   providedIn: 'root'
@@ -35,7 +35,7 @@ export class AuthService {
     } else {
       // Clean up any potential corrupted state if token is missing
       if (userString) {
-        this.logout();
+        this.clearSession();
       }
     }
   }
@@ -47,6 +47,7 @@ export class AuthService {
         if (tokenToSave) {
           localStorage.setItem('token', tokenToSave);
           localStorage.setItem('user', JSON.stringify(response.user));
+          if (response.expires_at) localStorage.setItem('token_expires_at', response.expires_at);
           this.userSubject.next(response.user);
         } else {
           console.warn('[Auth Service] Login successful but no token or access_token found in response:', response);
@@ -55,19 +56,56 @@ export class AuthService {
     );
   }
 
-  logout(): void {
-    // Assuming backend endpoint exists for logout: `${environment.apiUrl}/logout`
-    // this.http.post(`${environment.apiUrl}/logout`, {}).subscribe();
+  /** "Cerrar sesión": invalida el token en el servidor y limpia el navegador. */
+  logout(): Observable<unknown> {
+    const done = () => this.clearSession();
+
+    if (!this.getToken()) {
+      done();
+      return of(null);
+    }
+
+    // Aunque la API no responda (sin red), la sesión local se cierra igual.
+    return this.http.post(`${environment.apiUrl}/logout`, {}).pipe(
+      catchError(() => of(null)),
+      finalize(done),
+    );
+  }
+
+  /** Borra la sesión solo en el navegador (cuando la API ya dijo que el token no sirve). */
+  clearSession(): void {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    localStorage.removeItem('token_expires_at');
     this.userSubject.next(null);
   }
 
   isAuthenticated(): boolean {
-    return !!localStorage.getItem('token');
+    if (!localStorage.getItem('token')) return false;
+
+    // Si ya pasó la hora de vencimiento, ni se intenta: se pide entrar de nuevo.
+    const expiresAt = localStorage.getItem('token_expires_at');
+    if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+      this.clearSession();
+      return false;
+    }
+
+    return true;
   }
 
   getToken(): string | null {
     return localStorage.getItem('token');
+  }
+
+  role(): UserRole {
+    return this.userSubject.value?.role ?? 'admin';
+  }
+
+  isSeller(): boolean {
+    return this.role() === 'seller';
+  }
+
+  homePath(): string {
+    return this.isSeller() ? '/sell' : '/dashboard';
   }
 }

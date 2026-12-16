@@ -1,4 +1,5 @@
-import { Component, HostListener, input, output } from '@angular/core';
+import { Component, HostListener, inject, input, output } from '@angular/core';
+import { AuthService } from '../../../core/services/auth.service';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 @Component({
@@ -19,6 +20,14 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         </div>
       </div>
       <nav (click)="closed.emit()" class="flex-1 p-6 space-y-3 overflow-y-auto custom-scroll">
+        @if (auth.isSeller()) {
+        <a routerLink="/sell" routerLinkActive="bg-white/10 text-white font-bold border-indigo-500" class="flex items-center gap-3 py-3 px-4 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 border border-transparent transition-all">
+          <i class="fa-solid fa-cash-register"></i> Vender
+        </a>
+        <a routerLink="/my-sales" routerLinkActive="bg-white/10 text-white font-bold border-indigo-500" class="flex items-center gap-3 py-3 px-4 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 border border-transparent transition-all">
+          <i class="fa-solid fa-list-check"></i> Mis ventas
+        </a>
+        } @else {
         <a routerLink="/dashboard" routerLinkActive="bg-white/10 text-white font-bold border-indigo-500" class="flex items-center gap-3 py-3 px-4 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 border border-transparent transition-all">
           <i class="fa-solid fa-chart-pie"></i> Cuadro de Mando
         </a>
@@ -34,6 +43,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <a routerLink="/customers" routerLinkActive="bg-white/10 text-white font-bold border-indigo-500" class="flex items-center gap-3 py-3 px-4 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 border border-transparent transition-all">
           <i class="fa-solid fa-users"></i> Clientes
         </a>
+        <a routerLink="/sellers" routerLinkActive="bg-white/10 text-white font-bold border-indigo-500" class="flex items-center gap-3 py-3 px-4 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 border border-transparent transition-all">
+          <i class="fa-solid fa-user-tie"></i> Vendedores
+        </a>
+        }
       </nav>
       <div class="p-6 border-t border-white/5 text-center">
         <p class="text-[9px] font-black uppercase tracking-widest text-slate-500">© 2026 Sobre de Fortuna Digital Premium</p>
@@ -42,6 +55,8 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   `
 })
 export class SidebarComponent {
+  readonly auth = inject(AuthService);
+
   /** Solo aplica en celular: en escritorio el menú siempre está visible. */
   open = input(false);
   closed = output<void>();

@@ -1,10 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ActiveCampaign, CampaignBlocker, CampaignStatus, Customer, CustomerOverview, CustomerService, MarketingConsent,
 } from '../../services/customer.service';
+import { PageInfo, PaginatorComponent } from '../../../../shared/components/paginator/paginator.component';
 
 const CONSENT_LABELS: Record<MarketingConsent, string> = {
   accepted: 'Aceptó avisos',
@@ -29,10 +30,10 @@ const STATUS_LABELS: Record<CampaignStatus, string> = {
 
 @Component({
   selector: 'app-customer-list',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PaginatorComponent],
   templateUrl: './customer-list.component.html',
 })
-export class CustomerListComponent implements OnInit {
+export class CustomerListComponent implements OnInit, OnDestroy {
   private readonly service = inject(CustomerService);
 
   readonly customers = signal<Customer[]>([]);
@@ -40,6 +41,11 @@ export class CustomerListComponent implements OnInit {
   readonly limits = signal<CustomerOverview['limits'] | null>(null);
   readonly selectedPhones = signal<ReadonlySet<string>>(new Set());
   readonly search = signal('');
+  readonly pagination = signal<PageInfo | null>(null);
+  readonly selectingAll = signal(false);
+  private page = 1;
+  private perPage = 20;
+  private searchTimer?: ReturnType<typeof setTimeout>;
 
   readonly loading = signal(false);
   readonly sending = signal(false);
@@ -48,14 +54,12 @@ export class CustomerListComponent implements OnInit {
   readonly notice = signal<string | null>(null);
   readonly error = signal<string | null>(null);
 
-  readonly visibleCustomers = computed(() => {
-    const term = this.search().trim().toLowerCase();
-    if (!term) return this.customers();
-    return this.customers().filter(c => `${c.name} ${c.phone} ${c.email}`.toLowerCase().includes(term));
-  });
+  /** La API ya devuelve la página filtrada por la búsqueda. */
+  readonly visibleCustomers = computed(() => this.customers());
 
   readonly reachableCustomers = computed(() => this.customers().filter(c => c.campaign_blocker === null));
   readonly selectedCount = computed(() => this.selectedPhones().size);
+  /** "Elegir esta página": todos los de la página que pueden recibir el aviso. */
   readonly allReachableSelected = computed(() =>
     this.reachableCustomers().length > 0 && this.reachableCustomers().every(c => this.selectedPhones().has(c.phone)));
 
@@ -71,12 +75,18 @@ export class CustomerListComponent implements OnInit {
     this.loadCustomers();
   }
 
+  ngOnDestroy(): void {
+    clearTimeout(this.searchTimer);
+  }
+
+  /** Pide a la API solo la página actual (con la búsqueda aplicada en la base de datos). */
   loadCustomers(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.service.getOverview().subscribe({
+    this.service.getOverview({ page: this.page, perPage: this.perPage, search: this.search() }).subscribe({
       next: overview => {
         this.customers.set(overview.customers);
+        this.pagination.set(overview.pagination);
         this.campaign.set(overview.campaign);
         this.limits.set(overview.limits);
         this.keepOnlyReachableSelected();
@@ -96,8 +106,43 @@ export class CustomerListComponent implements OnInit {
     this.selectedPhones.set(phones);
   }
 
+  /** Marca o desmarca los de esta página; lo elegido en otras páginas se conserva. */
   toggleSelectAllReachable(): void {
-    this.selectedPhones.set(this.allReachableSelected() ? new Set() : new Set(this.reachableCustomers().map(c => c.phone)));
+    const phones = new Set(this.selectedPhones());
+    const select = !this.allReachableSelected();
+    this.reachableCustomers().forEach(c => (select ? phones.add(c.phone) : phones.delete(c.phone)));
+    this.selectedPhones.set(phones);
+  }
+
+  /** Elige en todas las páginas a quienes pueden recibir el aviso (la API los busca; máximo una tanda). */
+  selectAllReachable(): void {
+    this.selectingAll.set(true);
+    this.service.getReachablePhones(this.search()).subscribe({
+      next: phones => { this.selectedPhones.set(new Set(phones)); this.selectingAll.set(false); },
+      error: () => { this.error.set('No se pudo elegir a los clientes.'); this.selectingAll.set(false); },
+    });
+  }
+
+  clearSelection(): void {
+    this.selectedPhones.set(new Set());
+  }
+
+  /** La búsqueda se envía a la API medio segundo después de dejar de escribir. */
+  onSearch(term: string): void {
+    this.search.set(term);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => { this.page = 1; this.loadCustomers(); }, 400);
+  }
+
+  goToPage(page: number): void {
+    this.page = page;
+    this.loadCustomers();
+  }
+
+  changePerPage(size: number): void {
+    this.perPage = size;
+    this.page = 1;
+    this.loadCustomers();
   }
 
   isSelected(customer: Customer): boolean {
@@ -185,9 +230,10 @@ export class CustomerListComponent implements OnInit {
     return parts.join(' ');
   }
 
+  /** Quita de la selección a los de esta página que ya no pueden recibir; los de otras páginas se quedan. */
   private keepOnlyReachableSelected(): void {
-    const reachable = new Set(this.reachableCustomers().map(c => c.phone));
-    this.selectedPhones.set(new Set([...this.selectedPhones()].filter(phone => reachable.has(phone))));
+    const blocked = new Set(this.customers().filter(c => c.campaign_blocker !== null).map(c => c.phone));
+    this.selectedPhones.set(new Set([...this.selectedPhones()].filter(phone => !blocked.has(phone))));
   }
 
   private messageFrom(err: HttpErrorResponse, fallback: string): string {
