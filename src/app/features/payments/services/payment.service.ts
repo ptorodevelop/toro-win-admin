@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { PageInfo } from '../../../shared/components/paginator/paginator.component';
 
 export type ReviewStatus = 'in_review' | 'paid' | 'rejected';
 
@@ -45,11 +46,17 @@ export class PaymentService {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiUrl}/admin`;
 
-  getReviews(status: ReviewStatus, orderId?: number | null, page = 1): Observable<{ items: PaymentReview[]; lastPage: number; pending: number }> {
-    let params = new HttpParams().set('status', status).set('page', page);
-    if (orderId) params = params.set('order', orderId);
+  /** Una página de la bandeja (20/50/100), con búsqueda por código, nombre, correo o celular. */
+  getReviews(query: { status: ReviewStatus; orderId?: number | null; page: number; perPage: number; search: string }): Observable<{ items: PaymentReview[]; pagination: PageInfo; pending: number }> {
+    let params = new HttpParams().set('status', query.status).set('page', query.page).set('per_page', query.perPage);
+    if (query.orderId) params = params.set('order', query.orderId);
+    if (query.search.trim()) params = params.set('search', query.search.trim());
     return this.http.get<any>(`${this.baseUrl}/payment-reviews`, { params }).pipe(
-      map(res => ({ items: res.data.data, lastPage: res.data.last_page, pending: res.counts?.in_review ?? 0 }))
+      map(res => ({
+        items: res.data.data,
+        pagination: { current_page: res.data.current_page, last_page: res.data.last_page, per_page: res.data.per_page, total: res.data.total },
+        pending: res.counts?.in_review ?? 0,
+      }))
     );
   }
 

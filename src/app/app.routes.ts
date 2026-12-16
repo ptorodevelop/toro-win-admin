@@ -48,9 +48,11 @@ export const routes: Routes = [
             path: 'payments',
             loadComponent: () => import('./features/payments/pages/payment-reviews/payment-reviews.component').then(m => m.PaymentReviewsComponent)
           },
+          // La configuración de pagos ahora vive en Configuración; el enlace viejo sigue sirviendo.
+          { path: 'payments/settings', redirectTo: 'settings' },
           {
-            path: 'payments/settings',
-            loadComponent: () => import('./features/payments/pages/payment-settings/payment-settings.component').then(m => m.PaymentSettingsComponent)
+            path: 'settings',
+            loadComponent: () => import('./features/settings/pages/settings/settings.component').then(m => m.SettingsComponent)
           },
           {
             path: 'customers',

@@ -1,12 +1,11 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { PaymentMethod, PaymentService, PaymentSettings } from '../../services/payment.service';
 
 @Component({
     selector: 'app-payment-settings',
-    imports: [ReactiveFormsModule, RouterLink],
+    imports: [ReactiveFormsModule],
     templateUrl: './payment-settings.component.html'
 })
 export class PaymentSettingsComponent implements OnInit {
