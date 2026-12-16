@@ -46,6 +46,9 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <a routerLink="/sellers" routerLinkActive="bg-white/10 text-white font-bold border-indigo-500" class="flex items-center gap-3 py-3 px-4 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 border border-transparent transition-all">
           <i class="fa-solid fa-user-tie"></i> Vendedores
         </a>
+        <a routerLink="/settings" routerLinkActive="bg-white/10 text-white font-bold border-indigo-500" class="flex items-center gap-3 py-3 px-4 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 border border-transparent transition-all">
+          <i class="fa-solid fa-gear"></i> Configuración
+        </a>
         }
       </nav>
       <div class="p-6 border-t border-white/5 text-center">

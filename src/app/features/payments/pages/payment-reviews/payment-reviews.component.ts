@@ -3,10 +3,11 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PaymentReview, PaymentService, ReviewStatus } from '../../services/payment.service';
+import { PageInfo, PaginatorComponent } from '../../../../shared/components/paginator/paginator.component';
 
 @Component({
     selector: 'app-payment-reviews',
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, PaginatorComponent],
     templateUrl: './payment-reviews.component.html'
 })
 export class PaymentReviewsComponent implements OnInit, OnDestroy {
@@ -25,7 +26,12 @@ export class PaymentReviewsComponent implements OnInit, OnDestroy {
   items = signal<PaymentReview[]>([]);
   pending = signal(0);
   page = signal(1);
-  lastPage = signal(1);
+  perPage = signal(20);
+  pagination = signal<PageInfo | null>(null);
+  search = signal('');
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Comprobantes que se pidieron ver (en Aprobados y Rechazados no se descargan solos). */
+  requested = signal<Set<number>>(new Set());
   loading = signal(false);
   error = signal<string | null>(null);
   notice = signal<string | null>(null);
@@ -57,6 +63,7 @@ export class PaymentReviewsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    clearTimeout(this.searchTimer);
     Object.values(this.images()).forEach(url => URL.revokeObjectURL(url));
   }
 
@@ -77,16 +84,36 @@ export class PaymentReviewsComponent implements OnInit, OnDestroy {
     this.load();
   }
 
+  changePerPage(size: number) {
+    this.perPage.set(size);
+    this.page.set(1);
+    this.load();
+  }
+
+  /** La búsqueda va a la API medio segundo después de dejar de escribir. */
+  onSearch(term: string) {
+    this.search.set(term);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => { this.page.set(1); this.load(); }, 400);
+  }
+
+  /** En Aprobados y Rechazados la foto se descarga solo si se pide. */
+  showProof(proofId: number) {
+    this.requested.update(set => new Set(set).add(proofId));
+    this.loadImage(proofId);
+  }
+
   load() {
     this.loading.set(true);
     this.error.set(null);
-    this.service.getReviews(this.status(), this.orderFilter(), this.page()).subscribe({
+    this.service.getReviews({ status: this.status(), orderId: this.orderFilter(), page: this.page(), perPage: this.perPage(), search: this.search() }).subscribe({
       next: res => {
         this.items.set(res.items);
         this.pending.set(res.pending);
-        this.lastPage.set(res.lastPage);
+        this.pagination.set(res.pagination);
         this.loading.set(false);
-        res.items.forEach(item => item.proof && this.loadImage(item.proof.id));
+        // Solo "Por verificar" necesita ver cada foto; en los demás tabs se piden con un botón.
+        if (this.status() === 'in_review') res.items.forEach(item => item.proof && this.loadImage(item.proof.id));
       },
       error: () => {
         this.error.set('No se pudieron cargar los pagos.');
@@ -134,6 +161,7 @@ export class PaymentReviewsComponent implements OnInit, OnDestroy {
         this.rejectingId.set(null);
         this.items.update(list => list.filter(i => i.id !== item.id));
         this.pending.update(n => Math.max(0, n - 1));
+        this.pagination.update(p => (p ? { ...p, total: Math.max(0, p.total - 1) } : p));
         this.notice.set(message);
       },
       error: err => {

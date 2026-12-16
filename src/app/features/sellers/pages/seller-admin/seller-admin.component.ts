@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PaginatorComponent } from '../../../../shared/components/paginator/paginator.component';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RaffleService } from '../../../../core/services/raffle.service';
 import { Raffle } from '../../../../core/models/raffle.interface';
@@ -23,7 +24,7 @@ interface Confirmation {
 /** Admin: crea y desactiva vendedores, ve cuánto lleva cada uno por campaña y hace el cierre de caja. */
 @Component({
   selector: 'app-seller-admin',
-  imports: [CommonModule, FormsModule, PaginatorComponent],
+  imports: [CommonModule, FormsModule, PaginatorComponent, RouterLink],
   template: `
   <div class="space-y-8">
     <div class="flex flex-wrap items-center justify-between gap-4">
@@ -143,29 +144,12 @@ interface Confirmation {
       </div>
     </section>
 
-    <!-- Duración de las sesiones -->
+    <!-- Duración de las sesiones: se cambia en Configuración -->
     @if (sessions(); as s) {
-      <section class="glass-card rounded-[2rem] border border-white/10 p-6 space-y-4">
-        <div>
-          <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-widest"><i class="fa-solid fa-clock mr-1"></i> Duración de las sesiones</h3>
-          <p class="text-xs text-slate-500 mt-1">Al vencer hay que volver a entrar. El vendedor solo puede tener una sesión: si entra en otro dispositivo, se cierra la anterior.</p>
-        </div>
-        <div class="grid sm:grid-cols-3 gap-4 items-end">
-          <label class="space-y-1">
-            <span class="text-xs font-bold text-slate-300">Vendedores (horas)</span>
-            <input type="number" min="1" max="720" [(ngModel)]="s.seller_hours" class="w-full bg-black/30 border border-white/10 rounded-2xl px-4 py-3 text-white outline-none focus:border-indigo-500" />
-          </label>
-          <label class="space-y-1">
-            <span class="text-xs font-bold text-slate-300">Administradores (horas) <span class="text-slate-500 font-normal">· {{ s.admin_hours / 24 | number:'1.0-1' }} días</span></span>
-            <input type="number" min="1" max="720" [(ngModel)]="s.admin_hours" class="w-full bg-black/30 border border-white/10 rounded-2xl px-4 py-3 text-white outline-none focus:border-indigo-500" />
-          </label>
-          <button (click)="saveSessions()" [disabled]="savingSessions() || !validSessions()"
-            class="btn-premium py-3 rounded-2xl text-white text-xs font-black uppercase tracking-widest disabled:opacity-40">
-            {{ savingSessions() ? 'Guardando…' : 'Guardar' }}
-          </button>
-        </div>
-        @if (!validSessions()) { <p class="text-rose-400 text-xs">Cada duración debe estar entre 1 y 720 horas (30 días).</p> }
-      </section>
+      <p class="text-xs text-slate-500">
+        <i class="fa-solid fa-clock mr-1"></i> Los vendedores tienen sesiones de <b class="text-slate-300">{{ s.seller_hours }} h</b> y una sola sesión a la vez.
+        <a routerLink="/settings" [queryParams]="{ tab: 'sessions' }" class="text-indigo-300 hover:text-indigo-200 font-bold ml-1">Cambiar en Configuración</a>
+      </p>
     }
 
     <!-- Confirmación (cierre de caja / activar o desactivar) -->
@@ -245,7 +229,6 @@ export class SellerAdminComponent implements OnInit {
   reportPage = 1;
   reportPerPage = 20;
   readonly sessions = signal<SessionSettings | null>(null);
-  readonly savingSessions = signal(false);
 
   filters = { raffle_id: '', seller_id: '', from: '', to: '' };
   form: SellerForm = this.emptyForm();
@@ -255,23 +238,6 @@ export class SellerAdminComponent implements OnInit {
     this.loadSellers();
     this.loadReport();
     this.service.sessionSettings().subscribe(s => this.sessions.set(s));
-  }
-
-  validSessions(): boolean {
-    const s = this.sessions();
-    const ok = (h: number) => Number.isInteger(+h) && +h >= 1 && +h <= 720;
-    return !!s && ok(s.admin_hours) && ok(s.seller_hours);
-  }
-
-  saveSessions(): void {
-    const s = this.sessions();
-    if (!s || !this.validSessions()) return;
-
-    this.savingSessions.set(true);
-    this.service.saveSessionSettings({ admin_hours: +s.admin_hours, seller_hours: +s.seller_hours }).subscribe({
-      next: r => { this.sessions.set(r.data); this.savingSessions.set(false); this.flash(r.message); },
-      error: () => { this.savingSessions.set(false); this.flash('No se pudo guardar la duración de las sesiones.', true); },
-    });
   }
 
   loadSellers(): void {
