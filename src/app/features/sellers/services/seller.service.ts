@@ -147,6 +147,13 @@ export class SellerService {
       .pipe(map(r => r.data));
   }
 
+  /** N números libres al azar, sin los que ya están en el formulario. No aparta nada. */
+  random(count: number, exclude: number[]): Observable<{ message: string; numbers: number[] }> {
+    return this.http
+      .get<{ message: string; data: { numbers: number[] } }>(`${this.seller}/tickets/random`, { params: { count, exclude: exclude.join(',') } })
+      .pipe(map(r => ({ message: r.message, numbers: r.data.numbers })));
+  }
+
   sell(data: FormData): Observable<{ message: string; data: Sale }> {
     return this.http.post<{ message: string; data: Sale }>(`${this.seller}/sales`, data);
   }
