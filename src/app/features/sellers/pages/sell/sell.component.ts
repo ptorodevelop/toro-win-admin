@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -54,55 +54,94 @@ import { Sale, SaleContext, SalePaymentMethod, SellerService } from '../../servi
       </div>
     } @else {
       <form (ngSubmit)="submit()" class="space-y-6">
-        <!-- 1. Números -->
+        <!-- 1. Pack -->
         <section class="glass-card rounded-3xl p-6 space-y-4">
-          <h3 class="text-xs font-black uppercase tracking-widest text-slate-400">1. Números</h3>
-          <div class="flex gap-3">
-            <input name="numbers" [value]="numbersText" (input)="onNumbersInput($event)" (keydown)="onNumbersKeydown($event)"
-              autocomplete="off" inputmode="decimal" placeholder="Ej: 12, 345, 678"
-              class="flex-1 bg-black/30 border border-white/10 rounded-2xl px-4 py-3 text-white font-mono text-lg focus:border-indigo-500 outline-none" />
-            <button type="button" (click)="check()" [disabled]="!numbers().length || checking()"
-              class="px-5 rounded-2xl border border-white/10 text-slate-200 text-xs font-black uppercase tracking-widest hover:bg-white/5 disabled:opacity-40">
-              {{ checking() ? '…' : 'Verificar' }}
-            </button>
-          </div>
-          @if (outOfRange().length) {
-            <p class="text-rose-400 text-sm">No existen en la campaña: {{ outOfRange().join(', ') }}</p>
-          }
-          <div class="flex flex-wrap gap-2">
-            @for (n of numbers(); track n) {
-              <span class="px-3 py-1.5 rounded-lg font-mono font-black border"
-                [ngClass]="isTaken(n) ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 line-through' : 'bg-white/5 border-white/10 text-slate-200'">
-                {{ pad(n) }}
-                <button type="button" (click)="remove(n)" class="ml-1 text-slate-400 hover:text-white" aria-label="Quitar">×</button>
-              </span>
-            }
-          </div>
-          @if (availability(); as a) {
-            <p class="text-sm" [ngClass]="a.unavailable.length ? 'text-rose-400' : 'text-emerald-400'">
-              {{ a.unavailable.length ? 'Ya vendidos o apartados: ' + formatList(a.unavailable) + '. Quítalos para continuar.' : 'Todos los números están libres.' }}
-            </p>
-          }
-        </section>
-
-        <!-- 2. Pack -->
-        <section class="glass-card rounded-3xl p-6 space-y-4">
-          <h3 class="text-xs font-black uppercase tracking-widest text-slate-400">2. Pack</h3>
+          <h3 class="text-xs font-black uppercase tracking-widest text-slate-400">1. Pack</h3>
           <div class="grid sm:grid-cols-2 gap-3">
             <label class="flex items-center gap-3 p-4 rounded-2xl border cursor-pointer" [ngClass]="envelopeId() === null ? 'border-indigo-500 bg-indigo-500/10' : 'border-white/10'">
-              <input type="radio" name="envelope" [checked]="envelopeId() === null" (change)="envelopeId.set(null)" />
+              <input type="radio" name="envelope" [checked]="envelopeId() === null" (change)="choosePack(null)" />
               <span class="text-white font-bold">Precio base <span class="text-slate-400 font-normal">· $ {{ ctx()!.raffle!.ticket_price | number }} c/u</span></span>
             </label>
             @for (e of ctx()!.envelopes; track e.id) {
               <label class="flex items-center gap-3 p-4 rounded-2xl border cursor-pointer" [ngClass]="envelopeId() === e.id ? 'border-indigo-500 bg-indigo-500/10' : 'border-white/10'">
-                <input type="radio" name="envelope" [checked]="envelopeId() === e.id" (change)="envelopeId.set(e.id)" />
+                <input type="radio" name="envelope" [checked]="envelopeId() === e.id" (change)="choosePack(e.id)" />
                 <span class="text-white font-bold">{{ e.name }}
                   <span class="block text-xs text-slate-400 font-normal">$ {{ e.unit_price | number }} c/u · {{ e.discount_percent }}% dto · mín. {{ e.min_tickets }}</span>
                 </span>
               </label>
             }
           </div>
-          @if (minError(); as m) { <p class="text-rose-400 text-sm">{{ m }}</p> }
+        </section>
+
+        <!-- 2. Números -->
+        <section class="glass-card rounded-3xl p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-black uppercase tracking-widest text-slate-400">2. Números</h3>
+            @if (numbers().length) {
+              <button type="button" (click)="clear()" class="text-xs font-bold text-slate-400 hover:text-white">
+                <i class="fa-solid fa-eraser"></i> Limpiar
+              </button>
+            }
+          </div>
+
+          <!-- Generar al azar -->
+          <div class="flex flex-wrap items-center gap-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 p-4">
+            <i class="fa-solid fa-shuffle text-indigo-300"></i>
+            <span class="text-sm text-slate-200 font-bold">Generar al azar</span>
+            <input type="number" name="generateCount" min="1" [max]="maxNumbers - numbers().length" [(ngModel)]="generateCount"
+              class="w-20 bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-white font-mono text-center outline-none focus:border-indigo-500" />
+            <button type="button" (click)="generate(generateCount)" [disabled]="busy() || generateCount < 1 || numbers().length >= maxNumbers"
+              class="btn-premium text-white font-black text-[10px] uppercase tracking-widest py-2.5 px-4 rounded-xl disabled:opacity-40">
+              {{ generating() ? 'Generando…' : 'Generar ' + (generateCount || 0) }}
+            </button>
+            @if (missing() > 0) {
+              <button type="button" (click)="generate(missing())" [disabled]="busy()"
+                class="px-4 py-2.5 rounded-xl border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase tracking-widest hover:bg-amber-400/10 disabled:opacity-40">
+                Completar {{ envelope()!.name }} (faltan {{ missing() }})
+              </button>
+            }
+          </div>
+
+          <div>
+            <input name="numbers" [value]="numbersText" (input)="onNumbersInput($event)" (keydown)="onNumbersKeydown($event)"
+              autocomplete="off" inputmode="decimal" placeholder="O escríbelos: 12, 345, 678"
+              class="w-full bg-black/30 border border-white/10 rounded-2xl px-4 py-3 text-white font-mono text-lg focus:border-indigo-500 outline-none" />
+            <p class="mt-1 text-[11px] text-slate-500">Se verifican solos mientras escribes. Toca ↻ para cambiar un número por otro libre.</p>
+          </div>
+
+          @if (numbers().length) {
+            <div class="flex flex-wrap gap-2">
+              @for (n of numbers(); track n) {
+                <span class="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-lg font-mono font-black border"
+                  [ngClass]="isBad(n) ? 'bg-rose-500/20 border-rose-500/40 text-rose-300' : isFree(n) ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-white/5 border-white/10 text-slate-200'"
+                  [title]="isBad(n) ? (isOutOfRange(n) ? 'No existe en la campaña' : 'Ya vendido o apartado') : ''">
+                  <span [class.line-through]="isBad(n)">{{ pad(n) }}</span>
+                  @if (isBad(n)) {
+                    <button type="button" (click)="replace(n)" [disabled]="busy()" class="px-1 text-rose-200 hover:text-white" aria-label="Cambiar por otro libre" title="Cambiar por otro libre">↻</button>
+                  }
+                  <button type="button" (click)="remove(n)" class="px-1 text-slate-400 hover:text-white" aria-label="Quitar">×</button>
+                </span>
+              }
+            </div>
+          }
+
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            @if (checking()) {
+              <span class="text-slate-400"><i class="fa-solid fa-spinner fa-spin"></i> Verificando…</span>
+            } @else if (badNumbers().length) {
+              <span class="text-rose-400">
+                {{ badNumbers().length }} {{ badNumbers().length === 1 ? 'número no está disponible' : 'números no están disponibles' }}: {{ formatList(badNumbers()) }}
+              </span>
+              <button type="button" (click)="replaceAllBad()" [disabled]="busy()"
+                class="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[10px] font-black uppercase tracking-widest hover:bg-rose-500/30 disabled:opacity-40">
+                ↻ Cambiar {{ badNumbers().length === 1 ? 'por otro libre' : 'todos por libres' }}
+              </button>
+            } @else if (availability() && numbers().length) {
+              <span class="text-emerald-400"><i class="fa-solid fa-circle-check"></i> Todos los números están libres.</span>
+            }
+            @if (notice()) { <span class="text-amber-300">{{ notice() }}</span> }
+          </div>
+          @if (minError(); as m) { <p class="text-amber-300 text-sm">{{ m }}</p> }
         </section>
 
         <!-- 3. Comprador -->
@@ -159,12 +198,19 @@ import { Sale, SaleContext, SalePaymentMethod, SellerService } from '../../servi
   </div>
   `
 })
-export class SellComponent implements OnInit {
+export class SellComponent implements OnInit, OnDestroy {
   private readonly service = inject(SellerService);
 
   readonly ctx = signal<SaleContext | null>(null);
   readonly loading = signal(true);
   readonly checking = signal(false);
+  readonly generating = signal(false);
+  readonly notice = signal('');
+  readonly busy = computed(() => this.generating() || this.checking());
+  readonly maxNumbers = 200;
+  generateCount = 1;
+  private checkTimer?: ReturnType<typeof setTimeout>;
+  private checkSeq = 0;
   readonly saving = signal(false);
   readonly error = signal('');
   readonly done = signal<Sale | null>(null);
@@ -194,6 +240,15 @@ export class SellComponent implements OnInit {
     const unit = this.envelope()?.unit_price ?? this.ctx()?.raffle?.ticket_price ?? 0;
     return Math.round(this.numbers().length * unit);
   });
+
+  /** Cuántos faltan para el mínimo del pack elegido. */
+  readonly missing = computed(() => {
+    const e = this.envelope();
+    return e ? Math.max(0, e.min_tickets - this.numbers().length) : 0;
+  });
+
+  /** Ocupados o fuera del rango de la campaña. */
+  readonly badNumbers = computed(() => this.numbers().filter(n => this.isBad(n)));
 
   readonly minError = computed(() => {
     const e = this.envelope();
@@ -226,7 +281,8 @@ export class SellComponent implements OnInit {
     }
 
     this.text.set(clean);
-    this.availability.set(null);
+    this.notice.set('');
+    this.scheduleCheck();
   }
 
   /**
@@ -246,21 +302,124 @@ export class SellComponent implements OnInit {
     return ns.map(n => this.pad(n)).join(', ');
   }
 
-  isTaken(n: number): boolean {
-    return !!this.availability()?.unavailable.includes(n);
+  ngOnDestroy(): void {
+    clearTimeout(this.checkTimer);
+  }
+
+  isOutOfRange(n: number): boolean {
+    const r = this.ctx()?.raffle;
+    return !!r && (n < r.number_from || n > r.number_to);
+  }
+
+  isBad(n: number): boolean {
+    return this.isOutOfRange(n) || !!this.availability()?.unavailable.includes(n);
+  }
+
+  isFree(n: number): boolean {
+    return !!this.availability()?.available.includes(n);
+  }
+
+  /** Al elegir un pack, el generador propone lo que falta para su mínimo. */
+  choosePack(id: number | null): void {
+    this.envelopeId.set(id);
+    const missing = this.missing();
+    this.generateCount = missing > 0 ? missing : Math.max(1, this.envelope()?.min_tickets ?? 1);
   }
 
   remove(n: number): void {
-    this.text.set(this.numbers().filter(x => x !== n).join(', '));
-    const a = this.availability();
-    if (a) this.availability.set({ available: a.available.filter(x => x !== n), unavailable: a.unavailable.filter(x => x !== n) });
+    this.setNumbers(this.numbers().filter(x => x !== n));
+  }
+
+  clear(): void {
+    this.setNumbers([]);
+    this.notice.set('');
+  }
+
+  /** Agrega N números libres al azar (la API no repite los que ya están). */
+  generate(count: number): void {
+    const room = this.maxNumbers - this.numbers().length;
+    const wanted = Math.min(Math.floor(count), room);
+    if (wanted < 1) return;
+
+    this.fetchRandom(wanted, this.numbers(), fresh => this.setNumbers([...this.numbers(), ...fresh], fresh));
+  }
+
+  /** Cambia un número ocupado o inexistente por otro libre, en el mismo lugar. */
+  replace(n: number): void {
+    this.fetchRandom(1, this.numbers(), ([fresh]) =>
+      this.setNumbers(this.numbers().map(x => (x === n ? fresh : x)), [fresh]));
+  }
+
+  /** Cambia de una vez todos los no disponibles por libres. */
+  replaceAllBad(): void {
+    const bad = this.badNumbers();
+    if (!bad.length) return;
+
+    this.fetchRandom(bad.length, this.numbers(), fresh => {
+      const swap = new Map(bad.map((b, i) => [b, fresh[i]]));
+      // Si quedaban menos libres que los pedidos, los que no tienen reemplazo se quitan.
+      this.setNumbers(this.numbers().flatMap(x => (swap.has(x) ? (swap.get(x) === undefined ? [] : [swap.get(x)!]) : [x])), fresh);
+    });
   }
 
   check(): void {
+    clearTimeout(this.checkTimer);
+    const numbers = this.numbers().filter(n => !this.isOutOfRange(n));
+    const seq = ++this.checkSeq;
+    if (!numbers.length) {
+      this.availability.set(this.numbers().length ? { available: [], unavailable: [] } : null);
+      this.checking.set(false);
+      return;
+    }
+
     this.checking.set(true);
-    this.service.check(this.numbers()).subscribe({
-      next: a => { this.availability.set(a); this.checking.set(false); },
-      error: () => this.checking.set(false),
+    this.service.check(numbers).subscribe({
+      next: a => {
+        if (seq !== this.checkSeq) return; // llegó tarde: ya se pidió otra verificación
+        this.availability.set(a);
+        this.checking.set(false);
+      },
+      error: () => { if (seq === this.checkSeq) this.checking.set(false); },
+    });
+  }
+
+  /** Verifica medio segundo después de dejar de escribir. */
+  private scheduleCheck(): void {
+    clearTimeout(this.checkTimer);
+    this.availability.set(null);
+    this.checkSeq++;
+    this.checking.set(false);
+    if (this.numbers().length) this.checkTimer = setTimeout(() => this.check(), 500);
+  }
+
+  /**
+   * Reemplaza la lista. Los números que la API acaba de dar como libres se pintan en verde al instante;
+   * igual se vuelve a verificar todo por si alguien vendió algo mientras tanto.
+   */
+  private setNumbers(list: number[], knownFree: number[] = []): void {
+    this.text.set(list.map(n => this.pad(n)).join(', '));
+    const prev = this.availability();
+    this.availability.set(list.length ? {
+      available: [...new Set([...(prev?.available ?? []), ...knownFree])].filter(n => list.includes(n)),
+      unavailable: (prev?.unavailable ?? []).filter(n => list.includes(n)),
+    } : null);
+    if (list.length) this.check();
+  }
+
+  private fetchRandom(count: number, exclude: number[], done: (numbers: number[]) => void): void {
+    this.generating.set(true);
+    this.notice.set('');
+    this.error.set('');
+    this.service.random(count, exclude).subscribe({
+      next: r => {
+        this.generating.set(false);
+        if (r.numbers.length < count) this.notice.set(r.message);
+        if (r.numbers.length) done(r.numbers);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.generating.set(false);
+        this.error.set(e.error?.message ?? 'No se pudieron generar números.');
+      },
     });
   }
 
@@ -272,7 +431,8 @@ export class SellComponent implements OnInit {
     return this.numbers().length > 0
       && !this.outOfRange().length
       && !this.minError()
-      && !this.availability()?.unavailable.length
+      && !this.badNumbers().length
+      && !!this.availability() && !this.checking()
       && !!this.buyer.name.trim() && !!this.buyer.phone.trim()
       && (this.method() === 'cash' || (!!this.transferMethod && !!this.proof));
   }
@@ -308,6 +468,8 @@ export class SellComponent implements OnInit {
     this.done.set(null);
     this.text.set('');
     this.availability.set(null);
+    this.notice.set('');
+    this.generateCount = 1;
     this.envelopeId.set(null);
     this.method.set('cash');
     this.buyer = { name: '', phone: '', email: '', document: '' };
