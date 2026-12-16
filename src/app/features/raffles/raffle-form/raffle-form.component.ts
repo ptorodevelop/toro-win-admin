@@ -143,14 +143,14 @@ export function toBogotaInputValue(iso: string): string {
                   <input type="checkbox" formControlName="announce_result_to_participants" class="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500">
                   <span>
                     <span class="block text-sm font-bold text-white">Avisar el resultado por WhatsApp</span>
-                    <span class="block text-xs text-slate-400 mt-0.5">Envía el número ganador a todos los que compraron. El ganador recibe su propio mensaje.</span>
+                    <span class="block text-xs text-slate-400 mt-0.5">Envía el número ganador a todos los que compraron, también a quienes no ganaron. Apagado por defecto.</span>
                   </span>
                 </label>
                 <label class="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 cursor-pointer hover:border-indigo-500/40">
                   <input type="checkbox" formControlName="payment_reminder_enabled" class="mt-0.5 h-5 w-5 shrink-0 accent-indigo-500">
                   <span>
                     <span class="block text-sm font-bold text-white">Recordatorio de pago</span>
-                    <span class="block text-xs text-slate-400 mt-0.5">Avisa por WhatsApp a quien reservó y no ha subido el comprobante.</span>
+                    <span class="block text-xs text-slate-400 mt-0.5">Avisa por WhatsApp a quien reservó y no ha subido el comprobante. Apagado por defecto.</span>
                   </span>
                 </label>
               </div>
@@ -309,8 +309,9 @@ export class RaffleFormComponent implements OnInit {
     show_countdown: [true],
     show_result_publicly: [true],
     show_winner_name: [true],
-    announce_result_to_participants: [true],
-    payment_reminder_enabled: [true],
+    // Apagados por defecto: por WhatsApp no se avisa a quienes no ganaron ni se recuerda el pago.
+    announce_result_to_participants: [false],
+    payment_reminder_enabled: [false],
     payment_reminder_minutes_before: [5, [Validators.required, Validators.min(1), Validators.max(30)]],
     result_display_days: [7, [Validators.required, Validators.min(1), Validators.max(60)]],
     envelopes: this.fb.array([])
@@ -403,8 +404,8 @@ export class RaffleFormComponent implements OnInit {
           show_countdown: r.show_countdown ?? true,
           show_result_publicly: r.show_result_publicly ?? true,
           show_winner_name: r.show_winner_name ?? true,
-          announce_result_to_participants: r.announce_result_to_participants ?? true,
-          payment_reminder_enabled: r.payment_reminder_enabled ?? true,
+          announce_result_to_participants: r.announce_result_to_participants ?? false,
+          payment_reminder_enabled: r.payment_reminder_enabled ?? false,
           payment_reminder_minutes_before: r.payment_reminder_minutes_before ?? 5,
           result_display_days: r.result_display_days ?? 7,
         });
