@@ -48,12 +48,26 @@
   <!-- Lista -->
   <section class="rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-white/10">
-      <label class="flex items-center gap-3 text-xs font-bold text-slate-300 cursor-pointer">
-        <input type="checkbox" class="h-4 w-4 accent-indigo-500" [checked]="allReachableSelected()"
-          [disabled]="reachableCustomers().length === 0" (change)="toggleSelectAllReachable()" />
-        Elegir a todos los que pueden recibir ({{ reachableCustomers().length }})
-      </label>
-      <input type="search" placeholder="Buscar por nombre, teléfono o correo" [ngModel]="search()" (ngModelChange)="search.set($event)"
+      <div class="flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-3 text-xs font-bold text-slate-300 cursor-pointer">
+          <input type="checkbox" class="h-4 w-4 accent-indigo-500" [checked]="allReachableSelected()"
+            [disabled]="reachableCustomers().length === 0" (change)="toggleSelectAllReachable()" />
+          Elegir los de esta página ({{ reachableCustomers().length }})
+        </label>
+        @if (campaign()) {
+          <button type="button" (click)="selectAllReachable()" [disabled]="selectingAll()"
+            class="text-xs font-bold text-indigo-300 hover:text-indigo-200 disabled:opacity-50">
+            <i class="fa-solid fa-check-double mr-1"></i>
+            {{ selectingAll() ? 'Buscando…' : 'Elegir a todos los que pueden recibir (máx. ' + (limits()?.max_recipients ?? 200) + ')' }}
+          </button>
+        }
+        @if (selectedCount() > 0) {
+          <button type="button" (click)="clearSelection()" class="text-xs font-bold text-slate-400 hover:text-white">
+            Quitar selección ({{ selectedCount() }})
+          </button>
+        }
+      </div>
+      <input type="search" placeholder="Buscar por nombre, teléfono o correo" [ngModel]="search()" (ngModelChange)="onSearch($event)"
         class="w-full sm:w-72 bg-slate-900 border border-white/10 rounded-xl px-4 py-2 text-sm text-slate-200 outline-none focus:border-indigo-500" />
     </div>
 
@@ -107,6 +121,8 @@
         }
       </ul>
     }
+    <app-paginator [info]="pagination()" label="clientes" [disabled]="loading()"
+      (pageChange)="goToPage($event)" (perPageChange)="changePerPage($event)" />
   </section>
 </div>
 

@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { PageInfo } from '../../../shared/components/paginator/paginator.component';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
@@ -28,6 +29,8 @@ export interface ActiveCampaign {
 
 export interface CustomerOverview {
   customers: Customer[];
+  /** La API manda solo una página (20 por defecto). */
+  pagination: PageInfo;
   campaign: ActiveCampaign | null;
   limits: { max_recipients: number; min_seconds_between_messages: number; max_seconds_between_messages: number };
 }
@@ -43,8 +46,17 @@ export class CustomerService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/admin/customers`;
 
-  getOverview(): Observable<CustomerOverview> {
-    return this.http.get<{ data: CustomerOverview }>(this.baseUrl).pipe(map(res => res.data));
+  getOverview(query: { page: number; perPage: number; search: string }): Observable<CustomerOverview> {
+    let params = new HttpParams().set('page', query.page).set('per_page', query.perPage);
+    if (query.search.trim()) params = params.set('search', query.search.trim());
+
+    return this.http.get<{ data: CustomerOverview }>(this.baseUrl, { params }).pipe(map(res => res.data));
+  }
+
+  /** Teléfonos que pueden recibir el aviso, en todas las páginas (máximo una tanda). */
+  getReachablePhones(search: string): Observable<string[]> {
+    const params = search.trim() ? new HttpParams().set('search', search.trim()) : undefined;
+    return this.http.get<{ data: { phones: string[] } }>(`${this.baseUrl}/reachable-phones`, { params }).pipe(map(res => res.data.phones));
   }
 
   announceActiveCampaign(phones: string[]): Observable<{ message: string; data: AnnouncementResult }> {
