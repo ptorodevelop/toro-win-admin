@@ -2,8 +2,10 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PaymentSettingsComponent } from '../../../payments/pages/payment-settings/payment-settings.component';
 import { SessionSettingsComponent } from '../../components/session-settings/session-settings.component';
+import { ReservationSettingsComponent } from '../../components/reservation-settings/reservation-settings.component';
 
-type SettingsTab = 'payments' | 'sessions';
+type SettingsTab = 'payments' | 'sales' | 'sessions';
+const TABS: SettingsTab[] = ['payments', 'sales', 'sessions'];
 
 /**
  * Todos los ajustes del sistema en un solo lugar. Cada sección es un tab;
@@ -11,7 +13,7 @@ type SettingsTab = 'payments' | 'sessions';
  */
 @Component({
   selector: 'app-settings',
-  imports: [PaymentSettingsComponent, SessionSettingsComponent],
+  imports: [PaymentSettingsComponent, ReservationSettingsComponent, SessionSettingsComponent],
   template: `
     <div class="space-y-8 max-w-4xl">
       <div>
@@ -31,6 +33,7 @@ type SettingsTab = 'payments' | 'sessions';
 
       @switch (tab()) {
         @case ('payments') { <app-payment-settings /> }
+        @case ('sales') { <app-reservation-settings /> }
         @case ('sessions') { <app-session-settings /> }
       }
     </div>
@@ -42,12 +45,16 @@ export class SettingsComponent {
 
   readonly tabs: { key: SettingsTab; label: string; icon: string }[] = [
     { key: 'payments', label: 'Pagos', icon: 'fa-solid fa-credit-card' },
+    { key: 'sales', label: 'Ventas', icon: 'fa-solid fa-ticket' },
     { key: 'sessions', label: 'Sesiones', icon: 'fa-solid fa-clock' },
   ];
 
-  readonly tab = signal<SettingsTab>(
-    this.route.snapshot.queryParamMap.get('tab') === 'sessions' ? 'sessions' : 'payments'
-  );
+  readonly tab = signal<SettingsTab>(this.initialTab());
+
+  private initialTab(): SettingsTab {
+    const t = this.route.snapshot.queryParamMap.get('tab') as SettingsTab;
+    return TABS.includes(t) ? t : 'payments';
+  }
 
   select(tab: SettingsTab): void {
     this.tab.set(tab);
